@@ -35,8 +35,6 @@ public class SalesGroupReportService : ISalesGroupReportService
         bool includeCredits,
         CancellationToken cancellationToken)
     {
-        EnsurePeriod(dateRange);
-
         var sqlConnection = (SqlConnection)_connection;
         if (sqlConnection.State != ConnectionState.Open)
             sqlConnection.Open();
@@ -58,13 +56,6 @@ public class SalesGroupReportService : ISalesGroupReportService
             CreditsReportXml = creditsXml,
             GroupRefReportXml = DataSetToXml(groupRefDs, "GroupRefDs")
         };
-    }
-
-    private static void EnsurePeriod(DateRangeDto dateRange)
-    {
-        var span = dateRange.LastDate.Date - dateRange.FirstDate.Date;
-        if (span.TotalDays > 400)
-            throw new InvalidOperationException("Não é possível extrair relatórios com mais de 1 ano");
     }
 
     private static string DataSetToXml(DataSet ds, string tableName)
