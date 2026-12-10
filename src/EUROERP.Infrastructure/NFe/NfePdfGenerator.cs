@@ -28,7 +28,7 @@ public class NfePdfGenerator : INfePdfGenerator
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>Quando true, desenha linhas e rótulos [ Seção N ] entre blocos para facilitar ajustes. Definir false na versão final.</summary>
-    private const bool ShowSectionMarkers = true;
+    private const bool ShowSectionMarkers = false;
 
     public NfePdfGenerator(IConfiguration configuration, IDbConnection connection)
     {
@@ -184,6 +184,20 @@ public class NfePdfGenerator : INfePdfGenerator
                                     col.Item().PaddingTop(2).AlignCenter().Text(FormatCnpj(data.EmitenteCnpj)).Bold().FontSize(8);
                                 });
                             });
+                            // NT 2026.010 — CRT + reserva do tipo de regime de apuração IBS/CBS
+                            sec2.Item().PaddingTop(0).Row(r3 =>
+                            {
+                                r3.RelativeItem(1).Border(0.5f).Padding(4).Column(col =>
+                                {
+                                    col.Item().AlignLeft().Text("CÓDIGO DO REGIME TRIBUTÁRIO").Bold().FontSize(5);
+                                    col.Item().PaddingTop(2).Text(FormatCrtLabel(data.Crt)).Bold().FontSize(7);
+                                });
+                                r3.RelativeItem(1).Border(0.5f).Padding(4).Column(col =>
+                                {
+                                    col.Item().AlignLeft().Text("TIPO DE REGIME DE APURAÇÃO DO IBS E DA CBS").Bold().FontSize(5);
+                                    col.Item().PaddingTop(2).Text(data.TipoRegimeApuracaoIbsCbs).FontSize(7);
+                                });
+                            });
                         });
 
                         // Destinatário / Remetente — uma caixa por campo, rótulo flutuando acima (como na Seção 2)
@@ -261,81 +275,58 @@ public class NfePdfGenerator : INfePdfGenerator
                             });
                         });
 
-                        // Cálculo do imposto — uma caixa por campo, rótulo à esquerda acima, valor à direita em negrito (como no anexo)
+                        // NT 2026.010 — totais: produtos/nota, ICMS/IPI, IBS/CBS/IS (sem PIS/COFINS no DANFE)
                         content.Item().PaddingTop(6).Column(impostoCol =>
                         {
-                            impostoCol.Item().AlignLeft().Text("CÁLCULO DO IMPOSTO").Bold().FontSize(6);
+                            impostoCol.Item().AlignLeft().Text("TOTAL DOS PRODUTOS E TOTAL DA NOTA").Bold().FontSize(6);
                             impostoCol.Item().PaddingTop(2).Row(r1 =>
                             {
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("BASE DE CÁLCULO DO ICMS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VBc).FontSize(6).Bold();
-                                });
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO ICMS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VIcms).FontSize(6).Bold();
-                                });
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("BASE DE CÁLCULO DO ICMS S.T.").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VBcst).FontSize(6).Bold();
-                                });
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO ICMS SUBSTITUIÇÃO").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VSt).FontSize(6).Bold();
-                                });
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO PIS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VPis).FontSize(6).Bold();
-                                });
-                                r1.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR TOTAL DOS PRODUTOS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VProd).FontSize(6).Bold();
-                                });
+                                TaxBox(r1, "VALOR TOTAL DOS PRODUTOS", data.VProd);
+                                TaxBox(r1, "VALOR DO FRETE", data.VFrete);
+                                TaxBox(r1, "VALOR DO SEGURO", data.VSeg);
+                                TaxBox(r1, "DESCONTO", data.VDesc);
+                                TaxBox(r1, "OUTRAS DESPESAS", data.VOutro);
+                                TaxBox(r1, "VALOR TOTAL DA NOTA", data.VNf);
                             });
-                            impostoCol.Item().PaddingTop(0).Row(r2 =>
+
+                            impostoCol.Item().PaddingTop(4).AlignLeft().Text("TOTAL DO ICMS / IPI").Bold().FontSize(6);
+                            impostoCol.Item().PaddingTop(2).Row(r2 =>
                             {
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO FRETE").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VFrete).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO SEGURO").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VSeg).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("DESCONTO").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VDesc).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("OUTRAS DESPESAS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VOutro).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR TOTAL DO IPI").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VIpi).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR DO COFINS").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VCofins).FontSize(6).Bold();
-                                });
-                                r2.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
-                                {
-                                    c.Item().AlignLeft().Text("VALOR TOTAL DA NOTA").Bold().FontSize(5);
-                                    c.Item().PaddingTop(2).AlignRight().Text(data.VNf).FontSize(6).Bold();
-                                });
+                                TaxBox(r2, "BASE DE CÁLCULO DO ICMS", data.VBc);
+                                TaxBox(r2, "VALOR DO ICMS", data.VIcms);
+                                TaxBox(r2, "BASE DE CÁLCULO DO ICMS ST", data.VBcst);
+                                TaxBox(r2, "VALOR DO ICMS ST", data.VSt);
+                                TaxBox(r2, "VALOR DO IPI", data.VIpi);
                             });
+                            if (HasMoney(data.VFcp) || HasMoney(data.VFcpSt) || HasMoney(data.VIcmsUfDest) || HasMoney(data.VFcpUfDest))
+                            {
+                                impostoCol.Item().PaddingTop(0).Row(r2b =>
+                                {
+                                    if (HasMoney(data.VFcp)) TaxBox(r2b, "VALOR DO FCP", data.VFcp);
+                                    if (HasMoney(data.VFcpSt)) TaxBox(r2b, "VALOR DO FCP RETIDO POR ST", data.VFcpSt);
+                                    if (HasMoney(data.VIcmsUfDest)) TaxBox(r2b, "VALOR DO DIFAL NA UF DE DESTINO", data.VIcmsUfDest);
+                                    if (HasMoney(data.VFcpUfDest)) TaxBox(r2b, "VALOR DO FCP NA UF DE DESTINO", data.VFcpUfDest);
+                                });
+                            }
+
+                            impostoCol.Item().PaddingTop(4).AlignLeft().Text("TOTAL DO IBS / CBS / IS").Bold().FontSize(6);
+                            impostoCol.Item().PaddingTop(2).Row(r3 =>
+                            {
+                                TaxBox(r3, "VALOR DA CBS", data.VCbs);
+                                TaxBox(r3, "VALOR DO IBS UF", data.VIbsUf);
+                                TaxBox(r3, "VALOR DO IBS MUNICÍPIO", data.VIbsMun);
+                                TaxBox(r3, "VALOR DO IMPOSTO SELETIVO", data.VIs);
+                            });
+                            if (HasMoney(data.VIbsMono) || HasMoney(data.VCbsMono) || HasMoney(data.VIbsMonoReten) || HasMoney(data.VCbsMonoReten))
+                            {
+                                impostoCol.Item().PaddingTop(0).Row(r3b =>
+                                {
+                                    if (HasMoney(data.VIbsMono)) TaxBox(r3b, "VALOR DO IBS MONOFÁSICO", data.VIbsMono);
+                                    if (HasMoney(data.VCbsMono)) TaxBox(r3b, "VALOR DA CBS MONOFÁSICA", data.VCbsMono);
+                                    if (HasMoney(data.VIbsMonoReten)) TaxBox(r3b, "VALOR DO IBS MONOFÁSICO POR RETENÇÃO", data.VIbsMonoReten);
+                                    if (HasMoney(data.VCbsMonoReten)) TaxBox(r3b, "VALOR DA CBS MONOFÁSICA POR RETENÇÃO", data.VCbsMonoReten);
+                                });
+                            }
                         });
 
                         // Transportador / Volumes — uma caixa por campo, rótulo à esquerda acima (como no anexo)
@@ -433,60 +424,122 @@ public class NfePdfGenerator : INfePdfGenerator
                             });
                         });
 
-                        // Dados dos produtos / serviços — tabela com 14 colunas como no anexo
+                        // NT 2026.010 — tabela vertical de referência (bases / alíquotas / valores empilhados)
                         content.Item().PaddingTop(6).Text("DADOS DOS PRODUTOS / SERVIÇOS").Bold().FontSize(6);
                         content.Item().PaddingTop(1).Table(prod =>
                         {
                             prod.ColumnsDefinition(c =>
                             {
-                                c.RelativeColumn(0.8f);   // CÓD. PRODUTO (um pouco menor)
-                                c.RelativeColumn(3.6f);   // DESCRIÇÃO (mais larga)
-                                c.RelativeColumn(0.8f);   // NCM/SH (um pouco menor)
-                                c.RelativeColumn(0.65f);  // O/CSOSN
-                                c.RelativeColumn(0.5f);   // CFOP (estreita)
-                                c.RelativeColumn(0.35f); // UN (estreita)
-                                c.RelativeColumn(0.6f);   // QUANT
-                                c.RelativeColumn(0.75f);  // VALOR UNIT
-                                c.RelativeColumn(0.9f);   // VALOR TOTAL
-                                c.RelativeColumn(0.7f);   // B.CALC / ICMS
-                                c.RelativeColumn(0.55f);  // VALOR ICMS (estreita)
-                                c.RelativeColumn(0.55f);  // VALOR IPI (estreita)
-                                c.RelativeColumn(0.7f);   // ALÍQ. ICMS
-                                c.RelativeColumn(0.5f);   // ALÍQ. IPI (estreita)
+                                c.RelativeColumn(3.2f); // DESCRIÇÃO + NCM/cClassTrib
+                                c.RelativeColumn(0.7f); // CST / CFOP
+                                c.RelativeColumn(0.85f); // QTD / UN
+                                c.RelativeColumn(0.85f); // VLR UNIT
+                                c.RelativeColumn(0.95f); // VLR TOTAL
+                                c.RelativeColumn(1.6f); // BASES DE CÁLCULO
+                                c.RelativeColumn(1.7f); // ALÍQUOTAS
+                                c.RelativeColumn(1.9f); // VALOR DOS TRIBUTOS
                             });
+
                             prod.Header(h =>
                             {
-                                h.Cell().Element(CellBorder).Text("CÓD. PRODUTO").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("DESCRIÇÃO DO PRODUTO / SERVIÇO").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("NCM/SH").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("O/CSOSN").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("CFOP").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("UN").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("QUANT").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("VALOR UNIT").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("VALOR TOTAL").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Column(cab => { cab.Item().Text("B.CALC").FontSize(5).Bold(); cab.Item().Text("ICMS").FontSize(5).Bold(); });
-                                h.Cell().Element(CellBorder).Text("VALOR ICMS").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("VALOR IPI").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("ALÍQ. ICMS").FontSize(5).Bold();
-                                h.Cell().Element(CellBorder).Text("ALÍQ. IPI").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("DESCRIÇÃO DO PRODUTO / SERVIÇO").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("CST / CFOP").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("QTD / UN").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("VLR UNIT").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("VLR TOTAL").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("BASES DE CÁLCULO").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("ALÍQUOTAS").FontSize(5).Bold();
+                                h.Cell().Element(CellBorder).AlignCenter().Text("VALOR DOS TRIBUTOS").FontSize(5).Bold();
                             });
+
                             foreach (var item in data.Produtos)
                             {
-                                prod.Cell().Element(CellBorder).AlignRight().Text(item.CProd).FontSize(6);
-                                prod.Cell().Element(CellBorder).Text(item.XProd).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(item.Ncm).FontSize(6);
-                                prod.Cell().Element(CellBorder).Text(item.OrigemCsosn).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(item.Cfop).FontSize(6);
-                                prod.Cell().Element(CellBorder).Text(item.UCom).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(FormatDecimalPtBr(item.QCom)).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(FormatDecimalPtBr(item.VUnCom)).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(FormatDecimalPtBr(item.VProd)).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text("0,00").FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text("0,00").FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text("").FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text(FormatDecimalPtBr(item.PIcms)).FontSize(6);
-                                prod.Cell().Element(CellBorder).AlignRight().Text("").FontSize(6);
+                                var titulo = string.IsNullOrWhiteSpace(item.CProd)
+                                    ? item.XProd
+                                    : $"{item.CProd} - {item.XProd}";
+
+                                prod.Cell().Element(CellBorder).Column(c =>
+                                {
+                                    c.Item().Text(titulo).FontSize(6);
+                                    c.Item().PaddingTop(2).Text(text =>
+                                    {
+                                        text.Span("NCM ").FontSize(5).FontColor(Colors.Grey.Darken1);
+                                        text.Span(item.Ncm).FontSize(5);
+                                        text.Span("   cClassTrib ").FontSize(5).FontColor(Colors.Grey.Darken1);
+                                        text.Span(item.CClassTrib).FontSize(5);
+                                    });
+                                });
+
+                                prod.Cell().Element(CellBorder).Column(c =>
+                                {
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("CST ").FontSize(5).FontColor(Colors.Grey.Darken1);
+                                        text.Span(item.OrigemCsosn).FontSize(5);
+                                    });
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("CFOP ").FontSize(5).FontColor(Colors.Grey.Darken1);
+                                        text.Span(item.Cfop).FontSize(5);
+                                    });
+                                });
+
+                                prod.Cell().Element(CellBorder).AlignCenter().AlignMiddle().Column(c =>
+                                {
+                                    c.Item().AlignCenter().Text(FormatDecimalPtBr(item.QCom, 4)).FontSize(6);
+                                    c.Item().AlignCenter().Text(item.UCom).FontSize(5);
+                                });
+
+                                prod.Cell().Element(CellBorder).AlignRight().AlignMiddle()
+                                    .Text(FmtMoney(item.VUnCom)).FontSize(6);
+                                prod.Cell().Element(CellBorder).AlignRight().AlignMiddle()
+                                    .Text(FmtMoney(item.VProd)).FontSize(6);
+
+                                prod.Cell().Element(CellBorder).Column(c =>
+                                {
+                                    LabeledMoney(c, "ICMS", item.VBcIcms);
+                                    LabeledMoney(c, "IBS / CBS", item.VBcIbsCbs);
+                                    LabeledMoney(c, "IS", item.VBcIs);
+                                    LabeledMoney(c, "IPI", item.VBcIpi);
+                                });
+
+                                prod.Cell().Element(CellBorder).Column(c =>
+                                {
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "ICMS", item.PIcms));
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "CBS", item.PCbs));
+                                    });
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "IBS UF", item.PIbsUf));
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "IPI", item.PIpi));
+                                    });
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "IBS MUN.", item.PIbsMun));
+                                        r.RelativeItem().Element(inner => LabeledAliqInline(inner, "IS", item.PIs));
+                                    });
+                                });
+
+                                prod.Cell().Element(CellBorder).Column(c =>
+                                {
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "ICMS", item.VIcms));
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "CBS", item.VCbs));
+                                    });
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "IBS UF", item.VIbsUf));
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "IPI", item.VIpi));
+                                    });
+                                    c.Item().Row(r =>
+                                    {
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "IBS MUN.", item.VIbsMun));
+                                        r.RelativeItem().Element(inner => LabeledMoneyInline(inner, "IS", item.VIs));
+                                    });
+                                });
                             }
                         });
 
@@ -525,14 +578,94 @@ public class NfePdfGenerator : INfePdfGenerator
 
     private static IContainer CellBorder(IContainer c) => c.Border(0.5f).Padding(3);
 
+    private static void TaxBox(RowDescriptor row, string label, string? value)
+    {
+        row.RelativeItem(1).Border(0.5f).Padding(4).Column(c =>
+        {
+            c.Item().AlignLeft().Text(label).Bold().FontSize(5);
+            c.Item().PaddingTop(2).AlignRight().Text(FmtMoney(value)).FontSize(6).Bold();
+        });
+    }
+
+    private static void LabeledMoney(ColumnDescriptor col, string label, string? value)
+    {
+        col.Item().Text(text =>
+        {
+            text.Span($"{label} ").FontSize(4.5f).FontColor(Colors.Grey.Darken1);
+            text.Span(BlankOr(FmtMoney(value), "0,00")).FontSize(5);
+        });
+    }
+
+    private static void LabeledAliqInline(IContainer container, string label, string? value)
+    {
+        container.Text(text =>
+        {
+            text.Span($"{label} ").FontSize(4.5f).FontColor(Colors.Grey.Darken1);
+            text.Span(BlankOr(FmtAliq(value), "0,00%")).FontSize(5);
+        });
+    }
+
+    private static void LabeledMoneyInline(IContainer container, string label, string? value)
+    {
+        container.Text(text =>
+        {
+            text.Span($"{label} ").FontSize(4.5f).FontColor(Colors.Grey.Darken1);
+            text.Span(BlankOr(FmtMoney(value), "0,00")).FontSize(5);
+        });
+    }
+
+    private static string BlankOr(string? value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private static bool HasMoney(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var normalized = value.Trim().Replace(',', '.');
+        return decimal.TryParse(normalized, NumberStyles.Number, Inv, out var n) && n != 0m;
+    }
+
+    private static string FmtMoney(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "" : FormatDecimalPtBr(value);
+
+    private static string FmtAliq(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "";
+        var formatted = FormatDecimalPtBr(value, 2);
+        return string.IsNullOrEmpty(formatted) ? "" : $"{formatted}%";
+    }
+
+    private static string FormatCrtLabel(string? crt) => crt?.Trim() switch
+    {
+        "1" => "1 - SIMPLES NACIONAL",
+        "2" => "2 - SIMPLES NACIONAL - EXCESSO DE SUBLIMITE DE RECEITA BRUTA",
+        "3" => "3 - REGIME NORMAL",
+        "4" => "4 - MEI - SIMPLES NACIONAL",
+        _ => string.IsNullOrWhiteSpace(crt) ? "" : crt.Trim()
+    };
+
+    /// <summary>Alíquota RTC: se gRed existir, usa pAliqEfet; senão a alíquota vigente.</summary>
+    private static string GetRtcAliq(XmlElement? group, string pTag)
+    {
+        if (group == null) return "";
+        var gRed = group.SelectSingleNode("*[local-name()='gRed']") as XmlElement;
+        if (gRed != null)
+        {
+            var efet = gRed.SelectSingleNode("*[local-name()='pAliqEfet']")?.InnerText?.Trim();
+            if (!string.IsNullOrEmpty(efet)) return efet;
+        }
+        return group.SelectSingleNode($"*[local-name()='{pTag}']")?.InnerText?.Trim() ?? "";
+    }
+
     private static IContainer SectionSeparator(IContainer c, int sectionNumber)
     {
-        if (!ShowSectionMarkers) return c;
-        c.Column(col =>
+        if (ShowSectionMarkers)
         {
-            col.Item().PaddingTop(6).BorderBottom(1.5f).BorderColor(Colors.Blue.Medium).PaddingBottom(4);
-            col.Item().AlignCenter().Text($"[ Seção {sectionNumber} ]").FontSize(7).Bold().FontColor(Colors.Blue.Medium);
-        });
+            c.Column(col =>
+            {
+                col.Item().PaddingTop(6).BorderBottom(1.5f).BorderColor(Colors.Blue.Medium).PaddingBottom(4);
+                col.Item().AlignCenter().Text($"[ Seção {sectionNumber} ]").FontSize(7).Bold().FontColor(Colors.Blue.Medium);
+            });
+        }
         return c;
     }
 
@@ -735,8 +868,23 @@ public class NfePdfGenerator : INfePdfGenerator
                 var icms = imposto?.SelectSingleNode("*[local-name()='ICMS']/*") as XmlElement;
                 var orig = icms != null ? Get(icms, "orig") : "";
                 var csosn = icms != null ? Get(icms, "CSOSN") : "";
-                var origemCsosn = string.IsNullOrEmpty(csosn) ? "" : $"{orig}/{csosn}";
-                var ipiNode = imposto?.SelectSingleNode("*[local-name()='IPI']/*") as XmlElement;
+                var cstIcms = icms != null ? Get(icms, "CST") : "";
+                var origemCsosn = !string.IsNullOrEmpty(csosn)
+                    ? $"{orig}/{csosn}"
+                    : (!string.IsNullOrEmpty(cstIcms) ? $"{orig}/{cstIcms}" : orig);
+
+                var ipi = imposto?.SelectSingleNode("*[local-name()='IPI']") as XmlElement;
+                var ipiTrib = ipi?.SelectSingleNode("*[local-name()='IPITrib']") as XmlElement
+                              ?? ipi?.SelectSingleNode("*[local-name()='IPINT']") as XmlElement;
+
+                var ibscbs = imposto?.SelectSingleNode("*[local-name()='IBSCBS']") as XmlElement;
+                var gIbscbs = ibscbs?.SelectSingleNode("*[local-name()='gIBSCBS']") as XmlElement;
+                var gIbsUf = gIbscbs?.SelectSingleNode("*[local-name()='gIBSUF']") as XmlElement;
+                var gIbsMun = gIbscbs?.SelectSingleNode("*[local-name()='gIBSMun']") as XmlElement;
+                var gCbs = gIbscbs?.SelectSingleNode("*[local-name()='gCBS']") as XmlElement;
+
+                var isNode = imposto?.SelectSingleNode("*[local-name()='IS']") as XmlElement;
+
                 produtos.Add(new DanfeProduto
                 {
                     CProd = Get(prod, "cProd"),
@@ -751,8 +899,20 @@ public class NfePdfGenerator : INfePdfGenerator
                     VBcIcms = icms != null ? Get(icms, "vBC") : "",
                     VIcms = icms != null ? Get(icms, "vICMS") : "",
                     PIcms = icms != null ? Get(icms, "pICMS") : "",
-                    VIpi = ipiNode != null ? Get(ipiNode, "vIPI") : "",
-                    PIpi = ipiNode != null ? Get(ipiNode, "pIPI") : ""
+                    VBcIpi = ipiTrib != null ? Get(ipiTrib, "vBC") : "",
+                    VIpi = ipiTrib != null ? Get(ipiTrib, "vIPI") : "",
+                    PIpi = ipiTrib != null ? Get(ipiTrib, "pIPI") : "",
+                    CClassTrib = ibscbs != null ? Get(ibscbs, "cClassTrib") : "",
+                    VBcIbsCbs = gIbscbs != null ? Get(gIbscbs, "vBC") : "",
+                    PIbsUf = GetRtcAliq(gIbsUf, "pIBSUF"),
+                    VIbsUf = gIbsUf != null ? Get(gIbsUf, "vIBSUF") : "",
+                    PIbsMun = GetRtcAliq(gIbsMun, "pIBSMun"),
+                    VIbsMun = gIbsMun != null ? Get(gIbsMun, "vIBSMun") : "",
+                    PCbs = GetRtcAliq(gCbs, "pCBS"),
+                    VCbs = gCbs != null ? Get(gCbs, "vCBS") : "",
+                    VBcIs = isNode != null ? Get(isNode, "vBCIS") : "",
+                    PIs = isNode != null ? Get(isNode, "pIS") : "",
+                    VIs = isNode != null ? Get(isNode, "vIS") : ""
                 });
             }
         }
@@ -769,6 +929,7 @@ public class NfePdfGenerator : INfePdfGenerator
         var emitCnpj = Get(emit, "CNPJ");
         var emitNome = Get(emit, "xNome");
         var emitIE = Get(emit, "IE");
+        var emitCrt = Get(emit, "CRT");
         var emitLgr = Get(enderEmit, "xLgr");
         var emitNro = Get(enderEmit, "nro");
         var emitCpl = Get(enderEmit, "xCpl");
@@ -804,6 +965,27 @@ public class NfePdfGenerator : INfePdfGenerator
         var vPis = Get(icmsTot, "vPIS");
         var vCofins = Get(icmsTot, "vCOFINS");
         var vNf = Get(icmsTot, "vNF");
+        var vFcp = Get(icmsTot, "vFCP");
+        var vFcpSt = Get(icmsTot, "vFCPST");
+        var vIcmsUfDest = Get(icmsTot, "vICMSUFDest");
+        var vFcpUfDest = Get(icmsTot, "vFCPUFDest");
+
+        var ibscbsTot = total?.SelectSingleNode("*[local-name()='IBSCBSTot']") as XmlElement;
+        var gIbsTot = ibscbsTot?.SelectSingleNode("*[local-name()='gIBS']") as XmlElement;
+        var gIbsUfTot = gIbsTot?.SelectSingleNode("*[local-name()='gIBSUF']") as XmlElement;
+        var gIbsMunTot = gIbsTot?.SelectSingleNode("*[local-name()='gIBSMun']") as XmlElement;
+        var gCbsTot = ibscbsTot?.SelectSingleNode("*[local-name()='gCBS']") as XmlElement;
+        var gMono = ibscbsTot?.SelectSingleNode("*[local-name()='gMono']") as XmlElement;
+        var isTot = total?.SelectSingleNode("*[local-name()='ISTot']") as XmlElement;
+
+        var vCbs = gCbsTot != null ? Get(gCbsTot, "vCBS") : "";
+        var vIbsUf = gIbsUfTot != null ? Get(gIbsUfTot, "vIBSUF") : "";
+        var vIbsMun = gIbsMunTot != null ? Get(gIbsMunTot, "vIBSMun") : "";
+        var vIs = isTot != null ? Get(isTot, "vIS") : "";
+        var vIbsMono = gMono != null ? Get(gMono, "vIBSMono") : "";
+        var vCbsMono = gMono != null ? Get(gMono, "vCBSMono") : "";
+        var vIbsMonoReten = gMono != null ? Get(gMono, "vIBSMonoReten") : "";
+        var vCbsMonoReten = gMono != null ? Get(gMono, "vCBSMonoReten") : "";
 
         var modFrete = Get(transp, "modFrete");
         var transporta = transp?.SelectSingleNode("*[local-name()='transporta']") as XmlElement;
@@ -856,6 +1038,8 @@ public class NfePdfGenerator : INfePdfGenerator
             EmitenteEndereco = emitEndereco,
             EmitenteBairroCep = emitBairroCep,
             EmitenteMunicipioUfFone = emitMunicipioUfFone,
+            Crt = emitCrt,
+            TipoRegimeApuracaoIbsCbs = "",
             DestCpfCnpj = FormatCpfCnpj(destCpfCnpj),
             DestNome = destNome,
             DestEndereco = destEndereco,
@@ -878,6 +1062,18 @@ public class NfePdfGenerator : INfePdfGenerator
             VPis = vPis,
             VCofins = vCofins,
             VNf = vNf,
+            VFcp = vFcp,
+            VFcpSt = vFcpSt,
+            VIcmsUfDest = vIcmsUfDest,
+            VFcpUfDest = vFcpUfDest,
+            VCbs = vCbs,
+            VIbsUf = vIbsUf,
+            VIbsMun = vIbsMun,
+            VIs = vIs,
+            VIbsMono = vIbsMono,
+            VCbsMono = vCbsMono,
+            VIbsMonoReten = vIbsMonoReten,
+            VCbsMonoReten = vCbsMonoReten,
             TranspModFreteDesc = modFreteDesc,
             TranspNome = transpNome,
             TranspCnpjCpf = transpCnpjCpf,
@@ -1023,6 +1219,9 @@ public class NfePdfGenerator : INfePdfGenerator
         public string EmitenteEndereco { get; set; } = "";
         public string EmitenteBairroCep { get; set; } = "";
         public string EmitenteMunicipioUfFone { get; set; } = "";
+        public string Crt { get; set; } = "";
+        /// <summary>Reservado pela NT 2026.010 até publicação da tag/ID.</summary>
+        public string TipoRegimeApuracaoIbsCbs { get; set; } = "";
         public string DestCpfCnpj { get; set; } = "";
         public string DestNome { get; set; } = "";
         public string DestEndereco { get; set; } = "";
@@ -1045,6 +1244,18 @@ public class NfePdfGenerator : INfePdfGenerator
         public string VPis { get; set; } = "";
         public string VCofins { get; set; } = "";
         public string VNf { get; set; } = "";
+        public string VFcp { get; set; } = "";
+        public string VFcpSt { get; set; } = "";
+        public string VIcmsUfDest { get; set; } = "";
+        public string VFcpUfDest { get; set; } = "";
+        public string VCbs { get; set; } = "";
+        public string VIbsUf { get; set; } = "";
+        public string VIbsMun { get; set; } = "";
+        public string VIs { get; set; } = "";
+        public string VIbsMono { get; set; } = "";
+        public string VCbsMono { get; set; } = "";
+        public string VIbsMonoReten { get; set; } = "";
+        public string VCbsMonoReten { get; set; } = "";
         public string TranspModFreteDesc { get; set; } = "";
         public string TranspNome { get; set; } = "";
         public string TranspCnpjCpf { get; set; } = "";
@@ -1079,8 +1290,20 @@ public class NfePdfGenerator : INfePdfGenerator
         public string OrigemCsosn { get; set; } = "";
         public string VBcIcms { get; set; } = "";
         public string VIcms { get; set; } = "";
+        public string VBcIpi { get; set; } = "";
         public string VIpi { get; set; } = "";
         public string PIcms { get; set; } = "";
         public string PIpi { get; set; } = "";
+        public string CClassTrib { get; set; } = "";
+        public string VBcIbsCbs { get; set; } = "";
+        public string PIbsUf { get; set; } = "";
+        public string VIbsUf { get; set; } = "";
+        public string PIbsMun { get; set; } = "";
+        public string VIbsMun { get; set; } = "";
+        public string PCbs { get; set; } = "";
+        public string VCbs { get; set; } = "";
+        public string VBcIs { get; set; } = "";
+        public string PIs { get; set; } = "";
+        public string VIs { get; set; } = "";
     }
 }
