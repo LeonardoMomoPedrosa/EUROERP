@@ -49,8 +49,18 @@ public class BillsToReceiveSearchService : IBillsToReceiveSearchService
     private static (string? Sql, object? Param) BuildQuery(BillsToReceiveSearchCriteriaDto criteria)
     {
         // Eurobus FinancialBillsController.searchBtr — plus FantasyName; Paid/ComId via SUM (ERPCOM3).
+        // Cancel keeps ORDER.RECEIPT (legacy updateOrderCancelProtocol). Hide that number here so the
+        // NFE column shows only a current invoice. Reissue clears NFE_CANCEL_PROTOCOL and writes a new RECEIPT.
         const string select = @"
-SELECT o.PKId AS OrderId, o.BTR_ID AS BtrId, ISNULL(o.RECEIPT, 0) AS Receipt,
+SELECT o.PKId AS OrderId, o.BTR_ID AS BtrId,
+    CASE
+        WHEN NULLIF(LTRIM(RTRIM(ISNULL(o.NFE_CANCEL_PROTOCOL, ''))), '') IS NOT NULL THEN 0
+        WHEN ISNULL(o.RECEIPT, 0) > 0
+             AND NULLIF(LTRIM(RTRIM(ISNULL(o.NFE_PROTOCOL, ''))), '') IS NULL
+             AND EXISTS (SELECT 1 FROM [RECEIPT_CANCEL] rc WHERE rc.RECEIPT_NO = o.RECEIPT)
+            THEN 0
+        ELSE ISNULL(o.RECEIPT, 0)
+    END AS Receipt,
     ISNULL(TRY_CAST(o.NFES_NO AS INT), 0) AS NfesNo,
     btrd.TERM_NO AS TermNo, btr.TERMS AS Terms,
     ROUND(btrd.AMOUNT, 2) AS Amount,
@@ -126,7 +136,7 @@ LEFT JOIN aspnet_Users au ON au.UserId = sal.USER_ID";
         param["ORDER_STATUS"] = string.IsNullOrEmpty(criteria.OrderStatus) ? "E" : criteria.OrderStatus;
 
         var sql = select + " WHERE " + string.Join(" AND ", where)
-            + " GROUP BY o.PKId, o.BTR_ID, o.RECEIPT, o.NFES_NO, btrd.TERM_NO, btr.TERMS, btrd.AMOUNT, o.SYS_CREATION_DATE, btrd.DUE_DATE, c.PKId, c.SOCIAL_NAME, c.FANTASY_NAME, o.SALES_AGENT, pm.NAME, psm.NAME, cis.LEDGE"
+            + " GROUP BY o.PKId, o.BTR_ID, o.RECEIPT, o.NFE_CANCEL_PROTOCOL, o.NFE_PROTOCOL, o.NFES_NO, btrd.TERM_NO, btr.TERMS, btrd.AMOUNT, o.SYS_CREATION_DATE, btrd.DUE_DATE, c.PKId, c.SOCIAL_NAME, c.FANTASY_NAME, o.SALES_AGENT, pm.NAME, psm.NAME, cis.LEDGE"
             + " ORDER BY btrd.DUE_DATE ASC, c.SOCIAL_NAME, o.PKId, btrd.TERM_NO";
 
         return (sql, param);
